@@ -162,5 +162,5 @@ export function sessionLevels(config, session) {
 }
 // The QR code and share link use VITE_PUBLIC_URL (your short address, set in Vercel) when it's set,
 // so they never pick up a long one-off deployment address. Otherwise they use the current address.
-const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || "https://acro-scoreboard.vercel.app").trim().replace(/\/+$/, "");
 export const displayUrl = () => new URL("/display", /^https?:\/\//.test(PUBLIC_URL) ? PUBLIC_URL : location.origin).href;
