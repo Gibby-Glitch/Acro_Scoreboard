@@ -8,7 +8,7 @@ import { configured, createStore, calcLevel, levelsOf, displaySettings, sessionL
 const app = document.getElementById("app");
 const flashEl = document.getElementById("flash");
 const phone = matchMedia("(max-width: 760px)");
-const ui = { rotId: null, rotNext: 0, rotKey: "", showQr: true, qr: "", fresh: {}, queue: [], flashing: false };
+const ui = { openSolo: new Set(), rotId: null, rotNext: 0, rotKey: "", showQr: true, qr: "", fresh: {}, queue: [], flashing: false };
 try { ui.showQr = localStorage.getItem("sb-qr") !== "0"; } catch (_) {}
 
 QRCode.toDataURL(displayUrl(), { margin: 1, width: 300, errorCorrectionLevel: "M" }).then(u => { ui.qr = u; render(); }).catch(() => {});
@@ -92,8 +92,22 @@ function render() {
     <div class="sb-body" style="--cols:${plain ? 1 : cols};--fs:${fs}">${body}</div>
     <div class="sb-ticker">${dots}<span class="lab">Latest</span>${recent || "<span>Scores appear here as judges enter them.</span>"}</div>
   </div>`;
+  fitBoard();
   tick();
 }
+
+/* TV: shrink the board text until every row (down to Total) fits on screen. */
+function fitBoard() {
+  if (phone.matches) return;
+  const body = app.querySelector(".sb-body"); if (!body) return;
+  const cards = [...body.querySelectorAll(".sb-card")]; if (!cards.length) return;
+  const probe = body.querySelector(".sb-sc"); if (!probe) return;
+  let px = parseFloat(getComputedStyle(probe).fontSize);
+  const over = () => cards.some(c => c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll(".sb-tbl")].some(t => t.scrollHeight > t.clientHeight + 1));
+  for (let i = 0; i < 30 && px > 10 && over(); i++) { px *= 0.94; body.style.setProperty("--fs", px.toFixed(1) + "px"); }
+}
+window.addEventListener("resize", () => render());
+document.fonts?.ready?.then(() => render());
 
 function sbCard(L) {
   const C = calcLevel(L, st.scores);
@@ -111,10 +125,23 @@ function sbCard(L) {
         : cc.parts.length > 1 && got.length ? `<small>${got.map(p => fmt(p.s.score)).join(" + ")}</small>` : "";
       return `<div class="sb-sc ${cc.sum == null ? "none" : ""} ${best != null && cc.sum === best && !c.individual ? "best" : ""} ${fresh ? "fresh" : ""}">${cc.sum == null ? "–" : fmt(cc.sum)}${sub}</div>`;
     }).join("");
+    // Phone view: the solo tumbler breakdown opens right under the Solo Tumble row.
+    if (c.individual) { const a = C.awards.find(x => x.name === c.name); if (a) cells += soloList(L, a); }
   }
   cells += `<div class="sb-ev sb-tot">Total</div>` + C.teams.map(t => `<div class="sb-sc sb-tot ${soleLead(t) ? "best" : ""}">${t.count ? fmt(t.total) : "–"}</div>`).join("");
   return `<section class="sb-card"><div class="sb-card-h"><h2>${esc(L.name)}</h2><span>${C.entered}/${C.expected} scored</span></div>
     <div class="sb-tbl" style="--teams:${L.teams.length};grid-template-rows:auto repeat(${C.cats.length + 1},1fr)">${cells}</div></section>`;
+}
+
+/* Phone view: tap-to-open ranked list of every solo tumbler (place, name, team, score). */
+function soloList(L, a) {
+  return [a].map(a => {
+    const key = `${L.id}|${a.name}`;
+    const rows = a.individuals.length
+      ? a.individuals.map(x => `<li><span class="sl-pl ${x.place <= 3 ? "p" + x.place : ""}">${ord(x.place)}</span><span class="sl-nm">${esc(x.name)}<small>${esc(x.team)}</small></span><span class="sl-sc">${fmt(x.score)}</span></li>`).join("")
+      : `<li class="sl-none">No solo scores yet.</li>`;
+    return `<details class="sb-solo" data-k="${esc(key)}" ${ui.openSolo.has(key) ? "open" : ""}><summary>Solo tumblers: places &amp; scores <span>${a.individuals.length} scored</span></summary><ol>${rows}</ol></details>`;
+  }).join("");
 }
 
 /* ---------- full-screen flash ---------- */
@@ -146,6 +173,10 @@ function countUp(el, target) {
 }
 
 /* ---------- controls ---------- */
+app.addEventListener("toggle", e => {
+  const d = e.target; if (!d.classList?.contains("sb-solo")) return;
+  if (d.open) ui.openSolo.add(d.dataset.k); else ui.openSolo.delete(d.dataset.k);
+}, true);
 app.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;

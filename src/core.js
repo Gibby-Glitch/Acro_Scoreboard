@@ -68,15 +68,21 @@ export function calcLevel(L, scores) {
   });
   const overall = denseRank(teams, t => (t.count ? t.total : null));
   teams.forEach(t => (t.place = overall.get(t)));
+  const ranked = list => {
+    const rk = denseRank(list, e => e.score); list.forEach(e => (e.place = rk.get(e)));
+    return list.sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
+  };
   const awards = cats.map(c => {
-    let entries;
+    // Team award: the combined score for this group (this is what counts toward overall).
+    const entries = ranked(teams.filter(t => t.cats[c.name].sum != null).map(t => ({ name: t.name, score: t.cats[c.name].sum })));
+    // Individual events (solo tumbling) also rank every athlete on their own.
+    let individuals = null;
     if (c.individual) {
-      entries = [];
-      teams.forEach(t => t.cats[c.name].parts.forEach(p => { if (p.s) entries.push({ name: (p.s.athlete || "").trim() || `${t.name} (${p.ev.name})`, team: t.name, score: p.s.score }); }));
-    } else entries = teams.filter(t => t.cats[c.name].sum != null).map(t => ({ name: t.name, score: t.cats[c.name].sum }));
-    const rk = denseRank(entries, e => e.score); entries.forEach(e => (e.place = rk.get(e)));
-    entries.sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
-    return { name: c.name, individual: c.individual, entries };
+      individuals = [];
+      teams.forEach(t => t.cats[c.name].parts.forEach(p => { if (p.s) individuals.push({ name: (p.s.athlete || "").trim() || `${t.name} (${p.ev.name})`, team: t.name, score: p.s.score }); }));
+      ranked(individuals);
+    }
+    return { name: c.name, individual: c.individual, entries, individuals };
   });
   const ovEntries = teams.filter(t => t.count).map(t => ({ name: t.name, score: t.total, place: t.place })).sort((a, b) => a.place - b.place);
   return { cats, teams, awards, overall: ovEntries, entered, expected: L.teams.length * L.events.length };

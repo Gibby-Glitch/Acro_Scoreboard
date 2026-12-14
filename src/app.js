@@ -182,7 +182,8 @@ function renderResults() {
   const blocks = levels().map(L => {
     const C = calcLevel(L, S.st.scores); const final = C.expected > 0 && C.entered === C.expected;
     const placeCell = (entries, p) => { const e = entries.filter(x => x.place === p); return e.length ? e.map(x => `<span class="pl"><span class="medal m${p}"></span>${esc(x.name)}${x.team ? ` <span class="note">(${esc(x.team)})</span>` : ""}<span class="sc">${fmt(x.score)}</span></span>`).join("") : `<span class="note">—</span>`; };
-    const awardRows = C.awards.map(a => `<tr><th>${esc(a.name)}${a.individual ? ` <span class="pill">individual</span>` : ""}</th><td>${placeCell(a.entries, 1)}</td><td>${placeCell(a.entries, 2)}</td><td>${placeCell(a.entries, 3)}</td></tr>`).join("");
+    const awardRows = C.awards.map(a => `<tr><th>${esc(a.name)}${a.individual ? `<span class="aw-sub">team combined</span>` : ""}</th><td>${placeCell(a.entries, 1)}</td><td>${placeCell(a.entries, 2)}</td><td>${placeCell(a.entries, 3)}</td></tr>`
+      + (a.individual ? `<tr class="indiv"><th>${esc(a.name)}<span class="aw-sub">individual tumblers</span></th><td>${placeCell(a.individuals, 1)}</td><td>${placeCell(a.individuals, 2)}</td><td>${placeCell(a.individuals, 3)}</td></tr>` : "")).join("");
     const ovRow = `<tr class="overall"><th>Overall</th><td>${placeCell(C.overall, 1)}</td><td>${placeCell(C.overall, 2)}</td><td>${placeCell(C.overall, 3)}</td></tr>`;
     const detHead = L.teams.map(t => `<th class="num" style="text-align:right">${esc(t.name)}</th>`).join("");
     const detRows = L.events.map(ev => `<tr><th>${esc(evLabel(ev))}</th>${L.teams.map(t => { const s = S.st.scores[sid(L.id, t.id, ev.id)]; return `<td class="num" style="text-align:right">${s ? fmt(s.score) : "—"}${s?.athlete ? `<br><span class="note">${esc(s.athlete)}</span>` : ""}</td>`; }).join("")}</tr>`).join("")
@@ -201,7 +202,10 @@ function csvText() {
   const out = [["Section", "Level", "Award / Event", "Place", "Name", "Team", "Score"].join(",")];
   levels().forEach(L => {
     const C = calcLevel(L, S.st.scores);
-    C.awards.forEach(a => a.entries.forEach(e => out.push(["Award", L.name, a.name, ord(e.place), e.name, e.team || e.name, fmt(e.score)].map(q).join(","))));
+    C.awards.forEach(a => {
+      a.entries.forEach(e => out.push(["Award", L.name, a.individual ? `${a.name} (team combined)` : a.name, ord(e.place), e.name, e.name, fmt(e.score)].map(q).join(",")));
+      if (a.individual) a.individuals.forEach(e => out.push(["Award", L.name, `${a.name} (individual)`, ord(e.place), e.name, e.team, fmt(e.score)].map(q).join(",")));
+    });
     C.overall.forEach(e => out.push(["Award", L.name, "Overall", ord(e.place), e.name, e.name, fmt(e.score)].map(q).join(",")));
   });
   out.push("", ["Section", "Level", "Event", "Round", "Award group", "Team", "Athlete", "Score"].join(","));
@@ -212,7 +216,10 @@ function awardsText() {
   return levels().map(L => {
     const C = calcLevel(L, S.st.scores);
     const line = (n, en) => `${n}: ` + [1, 2, 3].map(p => { const e = en.filter(x => x.place === p); return e.length ? `${ord(p)} ${e.map(x => `${x.name} ${fmt(x.score)}`).join(", ")}` : null; }).filter(Boolean).join(" | ");
-    return [L.name.toUpperCase(), ...C.awards.map(a => line(a.name, a.entries)), line("Overall", C.overall)].join("\n");
+    const lines = C.awards.flatMap(a => a.individual
+      ? [line(`${a.name} (team combined)`, a.entries), line(`${a.name} (individual)`, a.individuals.map(x => ({ ...x, name: `${x.name} (${x.team})` })))]
+      : [line(a.name, a.entries)]);
+    return [L.name.toUpperCase(), ...lines, line("Overall", C.overall)].join("\n");
   }).join("\n\n");
 }
 

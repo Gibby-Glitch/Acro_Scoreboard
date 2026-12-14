@@ -242,3 +242,34 @@ body.is-display{background:var(--sb-bg);color:var(--sb-ink);overflow:hidden}
 .sb-dots span{font-family:var(--f-cond);font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:.15em .6em;border-radius:999px;border:1px solid var(--sb-line);color:var(--sb-dim)}
 .sb-dots span.on{background:var(--sb-accent);border-color:var(--sb-accent);color:var(--sb-bg)}
 .sb-dots em{font-style:normal;font-family:var(--f-display);font-weight:800;color:var(--sb-dim);min-width:2.4em;font-variant-numeric:tabular-nums}
+
+/* results: solo tumbling team combined + individual breakout */
+.aw .aw-sub{display:block;font-family:var(--f-cond);font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.aw tr.indiv th,.aw tr.indiv td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.aw tr.indiv th{padding-left:22px}
+
+/* display: solo tumbler list (phone view only; the TV keeps its fixed board) */
+.sb-solo{display:none}
+@media (max-width:760px){
+  .sb-solo{display:block;grid-column:1/-1;border-bottom:1px solid var(--sb-line);background:var(--sb-panel2);border-radius:8px;margin:2px 4px 6px}
+  .sb-tbl{grid-template-rows:none!important}
+  .sb-solo summary{cursor:pointer;padding:12px 14px;font-family:var(--f-cond);font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--sb-ink);display:flex;align-items:center;gap:8px;list-style:none}
+  .sb-solo summary::-webkit-details-marker{display:none}
+  .sb-solo summary::before{content:"▸";color:var(--sb-accent);transition:transform .15s}
+  .sb-solo[open] summary::before{transform:rotate(90deg)}
+  .sb-solo summary span{margin-left:auto;font-weight:600;font-size:13px;color:var(--sb-dim)}
+  .sb-solo ol{list-style:none;margin:0;padding:0 14px 12px}
+  .sb-solo li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--sb-line) 60%,transparent)}
+  .sl-pl{font-family:var(--f-display);font-weight:800;font-size:18px;color:var(--sb-dim)}
+  .sl-pl.p1{color:#E3B21E}.sl-pl.p2{color:#C3CBD8}.sl-pl.p3{color:#D08A52}
+  .sl-nm{font-weight:600;font-size:16px;min-width:0;overflow-wrap:anywhere}
+  .sl-nm small{display:block;font-weight:500;font-size:13px;color:var(--sb-dim)}
+  .sl-sc{font-family:var(--f-display);font-weight:800;font-size:22px;color:var(--sb-score);font-variant-numeric:tabular-nums}
+  .sb-solo .sl-none{display:block;color:var(--sb-dim);font-size:14px}
+}
+/* display: keep 3 long team names readable on phones */
+@media (max-width:760px){
+  .sb-tbl{grid-template-columns:minmax(0,1fr) repeat(var(--teams),minmax(0,1fr))!important}
+  .sb-th{font-size:14px;line-height:1.1;letter-spacing:0;padding-left:3px;padding-right:3px}
+  .sb-ev{font-size:14px}
+}
