@@ -160,4 +160,7 @@ export function sessionLevels(config, session) {
   const pick = lv.filter(L => sessionOf(L) === session);
   return pick.length ? pick : lv;
 }
-export const displayUrl = () => new URL("/display", location.origin).href;
+// The QR code and share link use VITE_PUBLIC_URL (your short address, set in Vercel) when it's set,
+// so they never pick up a long one-off deployment address. Otherwise they use the current address.
+const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+export const displayUrl = () => new URL("/display", /^https?:\/\//.test(PUBLIC_URL) ? PUBLIC_URL : location.origin).href;
