@@ -86,7 +86,7 @@ function render() {
   const live = st.status === "live" ? "Live scores" : st.status === "reconnecting" ? "Reconnecting…" : "Connecting…";
   app.innerHTML = `<div class="sb">
     <div class="sb-head"><div class="sb-title">${esc(st.config?.name || "Live scores")}</div>${sessLabel ? `<div class="sb-sess">${sessLabel}</div>` : ""}<div class="sb-live"><i></i>${live}</div>
-      <div class="sb-ctl"><button data-act="qr">${ui.showQr ? "Hide QR" : "Show QR"}</button><button data-act="fs">Full screen</button></div>
+      <div class="sb-ctl"><button data-act="print" class="keep">Print scores</button><button data-act="qr">${ui.showQr ? "Hide QR" : "Show QR"}</button><button data-act="fs">Full screen</button></div>
       <div class="sb-clock" id="sbclock"></div>
       ${ui.showQr && ui.qr ? `<div class="sb-qr"><span>Scores on<br>your phone</span><img src="${ui.qr}" alt="QR code for live scores"></div>` : ""}</div>
     <div class="sb-body" style="--cols:${plain ? 1 : cols};--fs:${fs}">${body}</div>
@@ -180,7 +180,11 @@ app.addEventListener("toggle", e => {
 app.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;
-  if (a === "qr") {
+  if (a === "print") {
+    if (!st?.loaded) { toast("Scores are still loading. Try again in a moment."); return; }
+    document.getElementById("print").innerHTML = printSheet();
+    window.print();
+  } else if (a === "qr") {
     ui.showQr = !ui.showQr; try { localStorage.setItem("sb-qr", ui.showQr ? "1" : "0"); } catch (_) {}
     render();
   } else if (a === "fs") {
@@ -193,3 +197,27 @@ app.addEventListener("click", async e => {
 async function wake() { try { await navigator.wakeLock?.request("screen"); } catch (_) {} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wake(); });
 wake();
+
+/* ---------- printable results (every level, white paper) ---------- */
+function printSheet() {
+  const when = new Date().toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const levels = levelsOf(st);
+  const places = (list, p) => { const e = list.filter(x => x.place === p); return e.length ? e.map(x => `${esc(x.name)}${x.team ? ` <i>(${esc(x.team)})</i>` : ""} <b>${fmt(x.score)}</b>`).join("<br>") : "–"; };
+  const blocks = levels.map(L => {
+    const C = calcLevel(L, st.scores);
+    const final = C.expected > 0 && C.entered === C.expected;
+    const head = L.teams.map(t => `<th>${esc(t.name)}</th>`).join("");
+    const rows = C.cats.map(c => `<tr><th>${esc(c.name)}</th>${C.teams.map(t => { const cc = t.cats[c.name]; const got = cc.parts.filter(p => p.s);
+      const sub = c.individual ? got.map(p => `${esc(p.s.athlete || "")} ${fmt(p.s.score)}`).join(", ") : got.length > 1 ? got.map(p => fmt(p.s.score)).join(" + ") : "";
+      return `<td>${cc.sum == null ? "–" : fmt(cc.sum)}${sub ? `<small>${sub}</small>` : ""}</td>`; }).join("")}</tr>`).join("");
+    const total = `<tr class="tot"><th>Total</th>${C.teams.map(t => `<td>${t.count ? fmt(t.total) : "–"}</td>`).join("")}</tr><tr class="tot"><th>Place</th>${C.teams.map(t => `<td>${t.place ? ord(t.place) : "–"}</td>`).join("")}</tr>`;
+    const awards = C.awards.map(a => `<tr><th>${esc(a.name)}${a.individual ? " (team combined)" : ""}</th><td>${places(a.entries, 1)}</td><td>${places(a.entries, 2)}</td><td>${places(a.entries, 3)}</td></tr>`
+      + (a.individual ? `<tr><th>${esc(a.name)} (individual)</th><td>${places(a.individuals, 1)}</td><td>${places(a.individuals, 2)}</td><td>${places(a.individuals, 3)}</td></tr>` : "")).join("")
+      + `<tr class="tot"><th>Overall</th><td>${places(C.overall, 1)}</td><td>${places(C.overall, 2)}</td><td>${places(C.overall, 3)}</td></tr>`;
+    const solos = C.awards.filter(a => a.individual).map(a => `<div class="pr-keep"><h3>${esc(a.name)}: every tumbler</h3><table class="pr-solo"><tr><th>Place</th><th>Tumbler</th><th>Team</th><th>Score</th></tr>${a.individuals.map(x => `<tr><td>${ord(x.place)}</td><td>${esc(x.name)}</td><td>${esc(x.team)}</td><td>${fmt(x.score)}</td></tr>`).join("") || `<tr><td colspan="4">No solo scores yet.</td></tr>`}</table></div>`).join("");
+    return `<section class="pr-lvl"><h2>${esc(L.name)} <span>${final ? "Final" : `In progress: ${C.entered} of ${C.expected} scores`}</span></h2>
+      <table class="pr-grid"><tr><th></th>${head}</tr>${rows}${total}</table>
+      <div class="pr-keep"><h3>Awards</h3><table class="pr-aw"><tr><th></th><th>1st</th><th>2nd</th><th>3rd</th></tr>${awards}</table></div>${solos}</section>`;
+  }).join("");
+  return `<header class="pr-head"><h1>${esc(st.config?.name || "Meet results")}</h1><p>Printed ${esc(when)} · Ties share a place.</p></header>${blocks}`;
+}
